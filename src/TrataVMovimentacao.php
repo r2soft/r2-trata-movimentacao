@@ -927,7 +927,24 @@ class TrataVMovimentacao
         return $dados;
     }
 
+    /**
+     * Índices já buscados, por banco e mês. A correção das parcelas atrasadas pede o índice de cada mês de
+     * atraso de cada parcela: num contrato com anos de atraso eram dezenas de milhares de consultas iguais.
+     * A chave leva o banco porque um mesmo processo pode atender empresas diferentes.
+     */
+    private static $indicesCache = [];
+
     private function getIndice($mes, $ano, $codigo=null){
+        $chave = Conexao::$host . '|' . Conexao::$port . '|' . Conexao::$dbName . '|' . (int)$mes . '|' . $ano;
+
+        if (!array_key_exists($chave, self::$indicesCache)) {
+            self::$indicesCache[$chave] = $this->buscarIndice($mes, $ano);
+        }
+
+        return self::$indicesCache[$chave];
+    }
+
+    private function buscarIndice($mes, $ano){
         $conn = Conexao::getInstance();
         $data = str_pad($mes, 4, '0', STR_PAD_LEFT);
         $data = "01/{$data}/{$ano}";
