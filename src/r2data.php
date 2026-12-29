@@ -289,14 +289,18 @@ class r2data {
      * @param string|null $hoje data-base em Y-m-d (padrao: hoje)
      */
     public function getPeriodoApartirDeHoje($data, $hoje = null){
+        $data = trim((string) $data);
         if (strstr($data, '/')) {
-            [$dia, $mes, $ano] = explode('/', $data);
+            [$dia, $mes, $ano] = array_pad(explode('/', $data), 3, null);
         } else {
-            [$ano, $mes, $dia] = explode('-', $data);
+            [$ano, $mes, $dia] = array_pad(explode('-', $data), 3, null);
         }
         $ano = (int) $ano;
         $mes = (int) $mes;
         $dia = (int) $dia;
+        if (!checkdate($mes, $dia, $ano)) {
+            throw new \InvalidArgumentException("Data de vencimento invalida: '{$data}'");
+        }
 
         $hoje = new \DateTime($hoje ?: 'today');
         $anoBase = (int) $hoje->format('Y');

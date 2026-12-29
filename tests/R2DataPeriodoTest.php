@@ -45,20 +45,23 @@ class R2DataPeriodoTest extends TestCase
     }
 
     /**
-     * Fora de fevereiro (vencimento e hoje) o resultado tem de ser o mesmo da regra antiga.
+     * O resultado so muda quando fevereiro entra na conta (vencimento ou hoje) e hoje e dia 28
+     * ou depois (29 ou depois se o ano corrente e bissexto). Em todo o resto, igual a regra antiga.
      */
-    public function testSemMudancaForaDeFevereiro(): void
+    public function testSemMudancaForaDoCasoDeFevereiro(): void
     {
         $hoje = new DateTime('2026-01-01');
-        $fim = new DateTime('2027-12-31');
+        $fim = new DateTime('2028-12-31');
         $comparados = 0;
         for (; $hoje <= $fim; $hoje->modify('+1 day')) {
-            if ($hoje->format('m') === '02') {
+            $limite = $hoje->format('L') ? 29 : 28;
+            $diaAfetado = (int)$hoje->format('d') >= $limite;
+            if ($diaAfetado && $hoje->format('m') === '02') {
                 continue;
             }
             foreach ([-14, -3, -1, 0, 1, 2, 5, 13, 26] as $deslocamento) {
                 $mes = (clone $hoje)->modify('first day of this month')->modify("{$deslocamento} month");
-                if ($mes->format('m') === '02') {
+                if ($diaAfetado && $mes->format('m') === '02') {
                     continue;
                 }
                 foreach ([1, 5, 10, 15, 20, 27, 28, 29, 30, 31] as $dia) {
@@ -76,6 +79,23 @@ class R2DataPeriodoTest extends TestCase
             }
         }
         $this->assertGreaterThan(10000, $comparados);
+    }
+
+    public static function datasInvalidas(): array
+    {
+        return [[''], [null], ['2027-02'], ['31/02/2027']];
+    }
+
+    /** @dataProvider datasInvalidas */
+    public function testRecusaDataInvalida($vencimento): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        (new r2data())->getPeriodoApartirDeHoje($vencimento, '2026-12-29');
+    }
+
+    public function testAceitaDataComHora(): void
+    {
+        $this->assertSame(1, $this->periodo('2027-02-10 00:00:00', '2026-12-29'));
     }
 
     /** Contrato 000013 da Maestria (venda 14) em 29/12/2026: 67 parcelas de 3.533,90 a 0,66% a.m. */
