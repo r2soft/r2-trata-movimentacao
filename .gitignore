@@ -6,3 +6,4 @@ composer.phar
 /nbproject/private/
 nbproject/
 composer.lock
+.phpunit.result.cache
