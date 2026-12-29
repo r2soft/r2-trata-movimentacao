@@ -276,27 +276,42 @@ class r2data {
         return $result;
     }
 
-    public function getPeriodoApartirDeHoje($data){
-        $data = explode('-',$data);
-        if (empty($data[1])){
-            $data = explode('/',$data[0]);
-            $ano= $data[2];
-            $mes= $data[1];
-            $dia= $data[0];
-            $data[2] = $dia;
-            $data[1] = $mes;
-            $data[0] = $ano;
+    /**
+     * Meses completos entre hoje e o vencimento (negativo para parcela vencida), base do
+     * valor presente e do saldo devedor.
+     *
+     * O mes so conta quando o dia do vencimento alcanca o dia de hoje. Dia 31 vale 30 e, no
+     * mes do vencimento, o dia de hoje e limitado ao ultimo dia daquele mes (31/01 -> 28/02
+     * conta um mes). Antes, com hoje no dia 28 ou depois, a parcela de fevereiro era
+     * descontada com um mes a mais (calculaDias zerava o dia de fevereiro).
+     *
+     * @param string      $data vencimento em Y-m-d ou d/m/Y
+     * @param string|null $hoje data-base em Y-m-d (padrao: hoje)
+     */
+    public function getPeriodoApartirDeHoje($data, $hoje = null){
+        if (strstr($data, '/')) {
+            [$dia, $mes, $ano] = explode('/', $data);
+        } else {
+            [$ano, $mes, $dia] = explode('-', $data);
         }
-        $Periodos = 0;
-        $Periodos += $this->calculaAno($data[0]);
-        $Periodos += $this->calculaMes($data[1]);
-        $dias = $this->calculaDias($data[2],$data[1]);
-        if ($dias >= 0){
-            $Periodos--;
-        }else{
-            $Periodos-=2;
+        $ano = (int) $ano;
+        $mes = (int) $mes;
+        $dia = (int) $dia;
+
+        $hoje = new \DateTime($hoje ?: 'today');
+        $anoBase = (int) $hoje->format('Y');
+        $mesBase = (int) $hoje->format('m');
+        $diaBase = (int) $hoje->format('d');
+
+        $ultimoDiaDoVencimento = (int) date('t', mktime(0, 0, 0, $mes, 1, $ano));
+        $dia = min($dia, 30);
+        $diaBase = min($diaBase, 30, $ultimoDiaDoVencimento);
+
+        $periodos = ($ano - $anoBase) * 12 + ($mes - $mesBase);
+        if ($dia < $diaBase) {
+            $periodos--;
         }
-        return $Periodos;
+        return $periodos;
     }
 
     public function getPeriodoAteHoje($data){
